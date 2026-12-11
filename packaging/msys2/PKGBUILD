@@ -1,0 +1,109 @@
+# Experimental CLANG64 package for the TensorFlow Lite-compatible C API.
+# This fork contains the Windows/MinGW fixes and C API install rules.
+_realname=litert-c
+pkgbase=mingw-w64-${_realname}
+pkgname=("${MINGW_PACKAGE_PREFIX}-${_realname}")
+_commit=f310c6b8f8092dc48de9a3513924771de130f088
+pkgver=0.r20261211.gf310c6b8f
+pkgrel=1
+pkgdesc="LiteRT TensorFlow Lite-compatible C API (experimental MinGW build)"
+arch=('any')
+mingw_arch=('clang64')
+url='https://github.com/mariuszmaximus/LiteRT'
+license=('Apache-2.0')
+depends=("${MINGW_PACKAGE_PREFIX}-libc++-runtime"
+         "${MINGW_PACKAGE_PREFIX}-libwinpthread")
+makedepends=("${MINGW_PACKAGE_PREFIX}-cc"
+             "${MINGW_PACKAGE_PREFIX}-cmake"
+             "${MINGW_PACKAGE_PREFIX}-ninja"
+             "${MINGW_PACKAGE_PREFIX}-python"
+             'git')
+options=('!strip')
+source=("litert-${_commit}.tar.gz::https://codeload.github.com/mariuszmaximus/LiteRT/tar.gz/${_commit}")
+sha256sums=('17f94ba69d38e1d6e394a8d6b18fe7bb58566f1aaee01c03af0a1e5efb497463')
+
+build() {
+  if [[ ${MSYSTEM} != CLANG64 ]]; then
+    error 'This experimental recipe has only been validated for CLANG64.'
+    return 1
+  fi
+
+  # CMake currently downloads the pinned bundled dependencies here.
+  # Limit parallelism to avoid excessive memory use in the large C++ kernels.
+  MSYS2_ARG_CONV_EXCL='-DCMAKE_INSTALL_PREFIX=' \
+    "${MINGW_PREFIX}/bin/cmake" \
+      -S "${srcdir}/LiteRT-${_commit}/tflite/c" \
+      -B "${srcdir}/build-${MSYSTEM}" -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_COMPILER="${MINGW_PREFIX}/bin/clang.exe" \
+      -DCMAKE_CXX_COMPILER="${MINGW_PREFIX}/bin/clang++.exe" \
+      -DCMAKE_INSTALL_PREFIX="${MINGW_PREFIX}" \
+      -DCMAKE_INSTALL_LIBDIR=lib \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DTFLITE_C_BUILD_SHARED_LIBS=ON \
+      -DTFLITE_ENABLE_INSTALL=OFF \
+      -DTFLITE_ENABLE_XNNPACK=ON \
+      -DTFLITE_ENABLE_GPU=OFF \
+      -DTFLITE_ENABLE_NNAPI=OFF \
+      -DTFLITE_KERNEL_TEST=OFF \
+      -DFXDIV_USE_INLINE_ASSEMBLY=OFF
+  "${MINGW_PREFIX}/bin/cmake" --build "${srcdir}/build-${MSYSTEM}" \
+    --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+}
+
+check() {
+  local build_dir="${srcdir}/build-${MSYSTEM}"
+  cat > "${build_dir}/c-api-smoke.c" <<'EOF'
+#include <stdio.h>
+#include <tflite/c/c_api.h>
+
+int main(void) {
+  const char* version = TfLiteVersion();
+  TfLiteInterpreterOptions* options = TfLiteInterpreterOptionsCreate();
+  if (version == NULL || version[0] == '\0' || options == NULL) return 1;
+  TfLiteInterpreterOptionsSetNumThreads(options, 1);
+  TfLiteInterpreterOptionsDelete(options);
+  puts(version);
+  return 0;
+}
+EOF
+  "${MINGW_PREFIX}/bin/clang" "${build_dir}/c-api-smoke.c" \
+    -I"${srcdir}/LiteRT-${_commit}" -L"${build_dir}" \
+    -ltensorflowlite_c -o "${build_dir}/c-api-smoke.exe"
+  PATH="${build_dir}:${PATH}" "${build_dir}/c-api-smoke.exe"
+}
+
+package() {
+  local build_dir="${srcdir}/build-${MSYSTEM}"
+  local prefix="${pkgdir}${MINGW_PREFIX}"
+  # Native Windows CMake cannot use DESTDIR with a drive-letter install prefix.
+  "${MINGW_PREFIX}/bin/cmake" --install "${build_dir}" \
+    --prefix "$(cygpath -m "${prefix}")"
+
+  install -Dm644 "${srcdir}/LiteRT-${_commit}/LICENSE" \
+    "${prefix}/share/licenses/${_realname}/LICENSE"
+  # Dependencies are linked statically into the C API DLL. Keep their notices.
+  local dependency notice
+  for dependency in abseil-cpp cpuinfo eigen farmhash fft2d flatbuffers \
+                    FP16-source FXdiv-source gemmlowp ml_dtypes pthreadpool-source \
+                    ruy xnnpack; do
+    while IFS= read -r -d '' notice; do
+      install -Dm644 "${notice}" \
+        "${prefix}/share/licenses/${_realname}/${dependency}/$(basename "${notice}")"
+    done < <(find "${build_dir}/${dependency}" -maxdepth 1 -type f \
+      \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -print0)
+  done
+
+  install -d "${prefix}/lib/pkgconfig"
+  cat > "${prefix}/lib/pkgconfig/tensorflowlite_c.pc" <<EOF
+prefix=${MINGW_PREFIX}
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: TensorFlow Lite C API
+Description: Experimental LiteRT C API for MSYS2 CLANG64
+Version: ${pkgver}
+Libs: -L\${libdir} -ltensorflowlite_c
+Cflags: -I\${includedir}
+EOF
+}
