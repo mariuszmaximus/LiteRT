@@ -85,6 +85,19 @@ target_link_libraries(tensorflowlite_c
   tensorflow-lite
 )
 
+if(TFLITE_ENABLE_GPU)
+  if(WIN32 AND TFLITE_C_BUILD_SHARED_LIBS)
+    # Pull the delegate entry points out of the static runtime archive and
+    # export them from the C API DLL, even if no interpreter code refers to them.
+    target_sources(tensorflowlite_c PRIVATE gpu_delegate.def)
+    if(MINGW)
+      # An explicit .def disables MinGW's default automatic exports. Preserve
+      # the existing C API exports as well as the GPU entry points above.
+      target_link_options(tensorflowlite_c PRIVATE "LINKER:--export-all-symbols")
+    endif()
+  endif()
+endif()
+
 include(GNUInstallDirs)
 install(TARGETS tensorflowlite_c
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
@@ -114,3 +127,13 @@ install(FILES
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/converter/core/c)
 install(FILES ${TFLITE_SOURCE_DIR}/builtin_ops.h
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite)
+if(TFLITE_ENABLE_GPU)
+  install(FILES
+    ${TFLITE_SOURCE_DIR}/delegates/gpu/delegate.h
+    ${TFLITE_SOURCE_DIR}/delegates/gpu/delegate_options.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/delegates/gpu)
+endif()
+if(TFLITE_ENABLE_XNNPACK)
+  install(FILES ${TFLITE_SOURCE_DIR}/delegates/xnnpack/xnnpack_delegate.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/delegates/xnnpack)
+endif()

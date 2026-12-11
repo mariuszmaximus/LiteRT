@@ -1,0 +1,4 @@
+EXPORTS
+  TfLiteGpuDelegateV2Create
+  TfLiteGpuDelegateV2Delete
+  TfLiteGpuDelegateOptionsV2Default
