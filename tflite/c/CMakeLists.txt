@@ -84,3 +84,33 @@ endif()
 target_link_libraries(tensorflowlite_c
   tensorflow-lite
 )
+
+include(GNUInstallDirs)
+install(TARGETS tensorflowlite_c
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+
+# Keep the include paths used by the public C API and its forwarding headers.
+foreach(header_dir c core/c)
+  install(FILES
+    ${TFLITE_SOURCE_DIR}/${header_dir}/c_api.h
+    ${TFLITE_SOURCE_DIR}/${header_dir}/c_api_experimental.h
+    ${TFLITE_SOURCE_DIR}/${header_dir}/c_api_opaque.h
+    ${TFLITE_SOURCE_DIR}/${header_dir}/c_api_types.h
+    ${TFLITE_SOURCE_DIR}/${header_dir}/common.h
+    ${TFLITE_SOURCE_DIR}/${header_dir}/builtin_op_data.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/${header_dir}
+  )
+endforeach()
+install(FILES ${TFLITE_SOURCE_DIR}/core/c/operator.h
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/core/c)
+install(FILES ${TFLITE_SOURCE_DIR}/core/async/c/types.h
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/core/async/c)
+install(FILES
+  ${TFLITE_SOURCE_DIR}/converter/core/c/tflite_types.h
+  ${TFLITE_SOURCE_DIR}/converter/core/c/builtin_op_data.h
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite/converter/core/c)
+install(FILES ${TFLITE_SOURCE_DIR}/builtin_ops.h
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tflite)

@@ -14,7 +14,7 @@ limitations under the License.
 ==============================================================================*/
 #include "tflite/delegates/xnnpack/windows_util.h"
 
-#if defined(_MSC_VER)
+#if defined(_WIN32)
 
 #include <windows.h>
 
@@ -49,4 +49,4 @@ std::string GetLastErrorString() {
 
 }  // namespace tflite::xnnpack
 
-#endif
+#endif  // defined(_WIN32)

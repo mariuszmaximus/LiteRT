@@ -32,6 +32,11 @@ if(NOT cpuinfo_POPULATED)
   OverridableFetchContent_Populate(cpuinfo)
 endif()
 
+if(WIN32)
+  include("${CMAKE_CURRENT_LIST_DIR}/cpuinfo_windows_patch.cmake")
+  tflite_patch_cpuinfo_windows("${cpuinfo_SOURCE_DIR}")
+endif()
+
 set(CPUINFO_SOURCE_DIR "${cpuinfo_SOURCE_DIR}" CACHE PATH "CPUINFO source directory")
 set(CPUINFO_BUILD_TOOLS OFF CACHE BOOL "Disable cpuinfo command-line tools")
 set(CPUINFO_BUILD_UNIT_TESTS OFF CACHE BOOL "Disable cpuinfo unit tests")

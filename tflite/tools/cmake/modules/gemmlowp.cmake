@@ -45,6 +45,20 @@ set(BUILD_TESTING_TMP ${BUILD_TESTING})
 set(BUILD_TESTING OFF)
 
 set(GEMMLOWP_SOURCE_DIR "${gemmlowp_SOURCE_DIR}" CACHE PATH "Source directory")
+if(MINGW)
+  # The pinned gemmlowp version assumes every Windows compiler accepts MSVC
+  # flags. MinGW needs the portable branch, including Threads::Threads.
+  set(_gemmlowp_cmake "${gemmlowp_SOURCE_DIR}/contrib/CMakeLists.txt")
+  file(READ "${_gemmlowp_cmake}" _gemmlowp_original)
+  string(REPLACE "if(WIN32)" "if(MSVC)"
+    _gemmlowp_patched "${_gemmlowp_original}")
+  if(NOT _gemmlowp_original STREQUAL _gemmlowp_patched)
+    file(WRITE "${_gemmlowp_cmake}" "${_gemmlowp_patched}")
+  endif()
+  unset(_gemmlowp_cmake)
+  unset(_gemmlowp_original)
+  unset(_gemmlowp_patched)
+endif()
 add_subdirectory(
   "${gemmlowp_SOURCE_DIR}/contrib"
   "${gemmlowp_BINARY_DIR}"

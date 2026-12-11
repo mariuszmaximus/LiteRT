@@ -19,7 +19,7 @@ limitations under the License.
  * want to remove it...*/
 // IWYU pragma: always_keep
 
-#if defined(_MSC_VER)
+#if defined(_WIN32)
 
 #include <string>
 
@@ -31,6 +31,6 @@ std::string GetLastErrorString();
 
 };  // namespace tflite::xnnpack
 
-#endif  // defined(_MSC_VER)
+#endif  // defined(_WIN32)
 
 #endif  // TENSORFLOW_LITE_DELEGATES_XNNPACK_WINDOWS_UTIL_H_

@@ -180,6 +180,14 @@ if(TFLITE_ENABLE_XNNPACK)
     add_subdirectory(
       "${PTHREADPOOL_SOURCE_DIR}"
       "${CMAKE_BINARY_DIR}/pthreadpool")
+    if(MINGW)
+      # MinGW provides winpthreads, but may not provide C11 threads.h.
+      # Override pthreadpool's default selection of C11 threads on Windows.
+      target_compile_definitions(pthreadpool PRIVATE PTHREADPOOL_USE_PTHREADS=1)
+      # pthreadpool includes alloca.h when MinGW has already defined alloca.
+      target_include_directories(pthreadpool PRIVATE
+        "${TFLITE_SOURCE_DIR}/cmake/pthreadpool-mingw")
+    endif()
   endif()
   list(APPEND TFLITE_TARGET_DEPENDENCIES pthreadpool)
 
