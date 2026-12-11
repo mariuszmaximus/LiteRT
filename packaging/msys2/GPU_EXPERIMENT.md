@@ -23,7 +23,9 @@ cmake --install build-clang64 --prefix "$PWD/_out/gpu-test"
 The demo's GPU build links this staged import library. Runtime module
 inspection confirmed it loaded `_out/gpu-test/bin/libtensorflowlite_c.dll`.
 Do not use the older CPU-only DLL from the pacman package for this experiment.
-The existing PKGBUILD still builds its pinned CPU-only snapshot.
+The updated PKGBUILD now builds a pinned GPU-enabled snapshot. Upgrade the
+installed package explicitly after rebuilding it; the previous CPU-only
+package is not changed by a local runtime build.
 
 ## Method
 

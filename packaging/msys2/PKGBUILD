@@ -3,10 +3,10 @@
 _realname=litert-c
 pkgbase=mingw-w64-${_realname}
 pkgname=("${MINGW_PACKAGE_PREFIX}-${_realname}")
-_commit=f310c6b8f8092dc48de9a3513924771de130f088
-pkgver=0.r20261211.gf310c6b8f
+_commit=6480a96e98eccf28ce386b624839a756b93eb636
+pkgver=0.r20261211.1.g6480a96e9
 pkgrel=1
-pkgdesc="LiteRT TensorFlow Lite-compatible C API (experimental MinGW build)"
+pkgdesc="LiteRT C API with OpenCL GPU and XNNPACK CPU delegates (experimental MinGW build)"
 arch=('any')
 mingw_arch=('clang64')
 url='https://github.com/mariuszmaximus/LiteRT'
@@ -20,7 +20,7 @@ makedepends=("${MINGW_PACKAGE_PREFIX}-cc"
              'git')
 options=('!strip')
 source=("litert-${_commit}.tar.gz::https://codeload.github.com/mariuszmaximus/LiteRT/tar.gz/${_commit}")
-sha256sums=('17f94ba69d38e1d6e394a8d6b18fe7bb58566f1aaee01c03af0a1e5efb497463')
+sha256sums=('7098651dd351fcbc9eef7d546d8276eb3ceac8bf60ee0b21d117150c8f43b390')
 
 build() {
   if [[ ${MSYSTEM} != CLANG64 ]]; then
@@ -43,7 +43,7 @@ build() {
       -DTFLITE_C_BUILD_SHARED_LIBS=ON \
       -DTFLITE_ENABLE_INSTALL=OFF \
       -DTFLITE_ENABLE_XNNPACK=ON \
-      -DTFLITE_ENABLE_GPU=OFF \
+      -DTFLITE_ENABLE_GPU=ON \
       -DTFLITE_ENABLE_NNAPI=OFF \
       -DTFLITE_KERNEL_TEST=OFF \
       -DFXDIV_USE_INLINE_ASSEMBLY=OFF
@@ -71,6 +71,31 @@ EOF
     -I"${srcdir}/LiteRT-${_commit}" -L"${build_dir}" \
     -ltensorflowlite_c -o "${build_dir}/c-api-smoke.exe"
   PATH="${build_dir}:${PATH}" "${build_dir}/c-api-smoke.exe"
+
+  # Verify exported delegate APIs too. GPU construction is lazy: this checks
+  # linkage/lifetime, not device availability or actual GPU model execution.
+  cat > "${build_dir}/delegate-api-smoke.cc" <<'EOF'
+#include <tflite/delegates/gpu/delegate.h>
+#include <tflite/delegates/xnnpack/xnnpack_delegate.h>
+
+int main() {
+  auto gpu_options = TfLiteGpuDelegateOptionsV2Default();
+  gpu_options.experimental_flags |= TFLITE_GPU_EXPERIMENTAL_FLAGS_CL_ONLY;
+  auto* gpu = TfLiteGpuDelegateV2Create(&gpu_options);
+  if (!gpu) return 1;
+  TfLiteGpuDelegateV2Delete(gpu);
+  auto cpu_options = TfLiteXNNPackDelegateOptionsDefault();
+  cpu_options.num_threads = 1;
+  auto* cpu = TfLiteXNNPackDelegateCreate(&cpu_options);
+  if (!cpu) return 2;
+  TfLiteXNNPackDelegateDelete(cpu);
+  return 0;
+}
+EOF
+  "${MINGW_PREFIX}/bin/clang++" "${build_dir}/delegate-api-smoke.cc" \
+    -I"${srcdir}/LiteRT-${_commit}" -L"${build_dir}" \
+    -ltensorflowlite_c -o "${build_dir}/delegate-api-smoke.exe"
+  PATH="${build_dir}:${PATH}" "${build_dir}/delegate-api-smoke.exe"
 }
 
 package() {
@@ -86,7 +111,8 @@ package() {
   local dependency notice
   for dependency in abseil-cpp cpuinfo eigen farmhash fft2d flatbuffers \
                     FP16-source FXdiv-source gemmlowp ml_dtypes pthreadpool-source \
-                    ruy xnnpack; do
+                    ruy xnnpack opencl_headers vulkan_headers opengl_headers \
+                    egl_headers; do
     while IFS= read -r -d '' notice; do
       install -Dm644 "${notice}" \
         "${prefix}/share/licenses/${_realname}/${dependency}/$(basename "${notice}")"
@@ -101,7 +127,7 @@ libdir=\${prefix}/lib
 includedir=\${prefix}/include
 
 Name: TensorFlow Lite C API
-Description: Experimental LiteRT C API for MSYS2 CLANG64
+Description: Experimental LiteRT C API with OpenCL GPU and XNNPACK CPU delegates
 Version: ${pkgver}
 Libs: -L\${libdir} -ltensorflowlite_c
 Cflags: -I\${includedir}
